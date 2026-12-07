@@ -187,6 +187,10 @@ export default definePluginEntry({
     }
 
     function getCliOrError(): { cli: CLIRunner | null; error: string | null } {
+      if (!binaryPath) {
+        binaryPath = whichBinary("instapaper-cli");
+        if (binaryPath) preflightError = null;
+      }
       if (preflightError) return { cli: null, error: preflightError };
       const cli = getCLI();
       if (!cli) {

@@ -5,6 +5,7 @@
  */
 
 import type { CLIRunner } from "./cli-runner.js";
+import { isImportUrl } from "./import-url.js";
 import type { Bookmark, Folder, Highlight, HandlerResult } from "./types.js";
 
 interface ListArgs {
@@ -80,6 +81,9 @@ export async function handleAdd(args: AddArgs, cli: CLIRunner): Promise<HandlerR
 }
 
 export async function handleImport(args: ImportArgs, cli: CLIRunner): Promise<HandlerResult> {
+  if (!args.urls.length || !args.urls.every(isImportUrl)) {
+    return { success: false, error: "Each import entry must be a single non-empty HTTP(S) URL without whitespace." };
+  }
   const input = args.urls.join("\n");
   const subArgs: string[] = ["import", "-input", "-", "-input-format", "plain"];
   if (args.folder) subArgs.push("-folder", args.folder);

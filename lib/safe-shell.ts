@@ -59,22 +59,42 @@ export function runCliWithStdin(
 			stdio: ["pipe", "pipe", "pipe"],
 			...(opts.env ? { env: opts.env } : {}),
 		});
+		let settled = false;
+		const fail = (error: Error) => {
+			if (settled) return;
+			settled = true;
+			if (timer) clearTimeout(timer);
+			reject(error);
+		};
 		const timer = opts.timeout
 			? setTimeout(() => {
-					child.kill("SIGTERM");
-					reject(new Error(`${cli} timed out after ${opts.timeout}ms`));
+					child.kill("SIGKILL");
+					fail(new Error(`${cli} timed out after ${opts.timeout}ms`));
 				}, opts.timeout)
 			: null;
-		let stdout = "";
-		let stderr = "";
-		child.stdout.on("data", (d) => (stdout += d.toString()));
-		child.stderr.on("data", (d) => (stderr += d.toString()));
-		child.on("error", (e) => {
-			if (timer) clearTimeout(timer);
-			reject(e);
-		});
+		const maxBuffer = opts.maxBuffer ?? 10 * 1024 * 1024;
+		const chunks: Record<"stdout" | "stderr", Buffer[]> = { stdout: [], stderr: [] };
+		const bytes = { stdout: 0, stderr: 0 };
+		for (const stream of ["stdout", "stderr"] as const) {
+			child[stream].on("data", (data: Buffer) => {
+				if (settled) return;
+				bytes[stream] += data.length;
+				if (bytes[stream] > maxBuffer) {
+					child.kill("SIGKILL");
+					fail(new Error(`${stream} maxBuffer exceeded (${maxBuffer} bytes)`));
+					return;
+				}
+				chunks[stream].push(data);
+			});
+		}
+		child.on("error", fail);
+		child.stdin.on("error", fail);
 		child.on("close", (code) => {
 			if (timer) clearTimeout(timer);
+			if (settled) return;
+			settled = true;
+			const stdout = Buffer.concat(chunks.stdout).toString("utf8");
+			const stderr = Buffer.concat(chunks.stderr).toString("utf8");
 			if (code === 0) resolve({ stdout, stderr });
 			else reject(Object.assign(new Error(stderr || `${cli} exited ${code}`), { stdout, stderr, code }));
 		});
