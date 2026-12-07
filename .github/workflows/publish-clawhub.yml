@@ -21,6 +21,10 @@ jobs:
         with:
           node-version: 22
 
+      - name: Verify manifest version matches tag
+        run: |
+          node scripts/check-release-version.mjs "$GITHUB_REF_NAME"
+
       - name: Install clawhub CLI
         run: npm install -g clawhub
 
@@ -43,16 +47,8 @@ jobs:
 
       - name: Install + build (compile TS so clawhub validator finds dist/)
         run: |
-          npm install
+          npm ci
           npm run build
-
-      - name: Sync manifest version to tag (tag is source of truth)
-        run: |
-          V="${{ steps.version.outputs.version }}"
-          for f in package.json openclaw.plugin.json .claude-plugin/plugin.json; do
-            [ -f "$f" ] || continue
-            node -e "const fs=require('fs'),p='$f',j=JSON.parse(fs.readFileSync(p));if('version' in j){j.version='$V';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');console.log('synced '+p+' -> $V')}"
-          done
 
       - name: Publish to ClawHub
         run: |

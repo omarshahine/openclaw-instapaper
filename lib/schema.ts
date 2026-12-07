@@ -5,6 +5,7 @@
  */
 
 import { Type } from "@sinclair/typebox";
+import { importUrlPattern } from "./import-url.js";
 
 export const listSchema = Type.Object({
   folder: Type.Optional(
@@ -34,7 +35,8 @@ export const addSchema = Type.Object({
 });
 
 export const importSchema = Type.Object({
-  urls: Type.Array(Type.String(), {
+  urls: Type.Array(Type.String({ pattern: importUrlPattern }), {
+    minItems: 1,
     description: "Array of URLs to import into Instapaper",
   }),
   folder: Type.Optional(

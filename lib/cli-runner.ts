@@ -118,9 +118,13 @@ export class CLIRunner {
     if (!result.stdout) {
       return { success: true, data: [] };
     }
-    const lines = result.stdout.split("\n").filter((l) => l.trim());
-    const data = lines.map((line) => JSON.parse(line) as T);
-    return { success: true, data };
+    try {
+      const lines = result.stdout.split("\n").filter((l) => l.trim());
+      const data = lines.map((line) => JSON.parse(line) as T);
+      return { success: true, data };
+    } catch {
+      return { success: false, data: [], error: "Invalid NDJSON output from instapaper-cli" };
+    }
   }
 
   /** Run a command and parse JSON array output. */
@@ -132,7 +136,11 @@ export class CLIRunner {
     if (!result.stdout || result.stdout === "null") {
       return { success: true, data: [] as T };
     }
-    const data = JSON.parse(result.stdout) as T;
-    return { success: true, data };
+    try {
+      const data = JSON.parse(result.stdout) as T;
+      return { success: true, data };
+    } catch {
+      return { success: false, data: null as T, error: "Invalid JSON output from instapaper-cli" };
+    }
   }
 }
