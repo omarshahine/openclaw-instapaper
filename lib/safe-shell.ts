@@ -88,7 +88,11 @@ export function runCliWithStdin(
 			});
 		}
 		child.on("error", fail);
-		child.stdin.on("error", fail);
+		child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+			// A child may close stdin early and still complete successfully.
+			// Let its exit status decide the result when the pipe closes.
+			if (error.code !== "EPIPE") fail(error);
+		});
 		child.on("close", (code) => {
 			if (timer) clearTimeout(timer);
 			if (settled) return;

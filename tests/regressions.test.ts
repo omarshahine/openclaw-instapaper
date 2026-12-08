@@ -17,7 +17,8 @@ test("import rejects invalid records before starting the child", async () => {
     const cli = { runWithStdin: async () => { called = true; return { success: true }; } } as unknown as CLIRunner;
     assert.equal((await handleImport({ urls: [url] }, cli)).success, false, JSON.stringify(url));
     assert.equal(called, false);
-    assert.equal(Value.Check(importSchema, { urls: [url] }), false);
+    // The portable schema pattern may accept a final newline; the handler must reject it.
+    if (!url.endsWith("\n") && !url.endsWith("\r")) assert.equal(Value.Check(importSchema, { urls: [url] }), false);
   }
   assert.equal(Value.Check(importSchema, { urls: [] }), false);
   const cli = { runWithStdin: async () => { throw new Error("must not run"); } } as unknown as CLIRunner;
@@ -134,3 +135,22 @@ test("release validation accepts optional versionless manifests and rejects a mi
   writeFileSync(join(dir, "package.json"), "{}");
   assert.notEqual(spawnSync(process.execPath, [script, "v1.2.3"], { cwd: dir }).status, 0);
 });
+
+test("import validates arguments when schema validation is bypassed", async () => {
+  const cli = { runWithStdin: async () => { throw new Error("must not run"); } } as unknown as CLIRunner;
+  for (const args of [{}, { urls: null }, { urls: "https://example.com" }, { urls: [42] }, { urls: [null] }]) {
+    assert.equal((await handleImport(args as unknown as Parameters<typeof handleImport>[0], cli)).success, false);
+  }
+});
+
+test("import schema avoids lookaround unsupported by model providers", () => {
+  assert.ok(!importSchema.properties.urls.items.pattern?.includes("(?"));
+});
+
+for (const code of [0, 7]) {
+  test(`stdin EPIPE respects child exit code ${code}`, async () => {
+    const result = runCliWithStdin(process.execPath, ["-e", `process.stdin.destroy(); process.stdout.write("done"); process.stderr.write("diagnostic"); setTimeout(() => process.exit(${code}), 30)`], "x".repeat(4 * 1024 * 1024), { timeout: 2000 });
+    if (code === 0) assert.deepEqual(await result, { stdout: "done", stderr: "diagnostic" });
+    else await assert.rejects(result, (error: any) => error.code === code && error.stderr === "diagnostic");
+  });
+}
