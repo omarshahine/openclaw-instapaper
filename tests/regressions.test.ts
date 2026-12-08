@@ -150,7 +150,18 @@ test("import schema avoids lookaround unsupported by model providers", () => {
 for (const code of [0, 7]) {
   test(`stdin EPIPE respects child exit code ${code}`, async () => {
     const result = runCliWithStdin(process.execPath, ["-e", `process.stdin.destroy(); process.stdout.write("done"); process.stderr.write("diagnostic"); setTimeout(() => process.exit(${code}), 30)`], "x".repeat(4 * 1024 * 1024), { timeout: 2000 });
-    if (code === 0) assert.deepEqual(await result, { stdout: "done", stderr: "diagnostic" });
+    if (code === 0) await assert.rejects(result, /stdin write incomplete/);
     else await assert.rejects(result, (error: any) => error.code === code && error.stderr === "diagnostic");
   });
 }
+
+test("import does not claim a count after an incomplete stdin write", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "instapaper-incomplete-"));
+  const binary = join(dir, "instapaper-cli");
+  writeFileSync(binary, `#!${process.execPath}\nprocess.stdin.destroy(); process.stdout.write("done"); setTimeout(() => process.exit(0), 30);\n`, { mode: 0o755 });
+  const cli = new CLIRunner("synthetic", "synthetic", binary);
+  const result = await handleImport({ urls: ["https://example.com/" + "x".repeat(4 * 1024 * 1024)] }, cli);
+  assert.equal(result.success, false);
+  assert.match(String(result.error), /stdin write incomplete/);
+  assert.equal(result.count, undefined);
+});

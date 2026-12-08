@@ -60,6 +60,7 @@ export function runCliWithStdin(
 			...(opts.env ? { env: opts.env } : {}),
 		});
 		let settled = false;
+		let stdinError: NodeJS.ErrnoException | undefined;
 		const fail = (error: Error) => {
 			if (settled) return;
 			settled = true;
@@ -89,9 +90,9 @@ export function runCliWithStdin(
 		}
 		child.on("error", fail);
 		child.stdin.on("error", (error: NodeJS.ErrnoException) => {
-			// A child may close stdin early and still complete successfully.
-			// Let its exit status decide the result when the pipe closes.
-			if (error.code !== "EPIPE") fail(error);
+			// Wait for child diagnostics, but never treat an incomplete write as success.
+			if (error.code === "EPIPE") stdinError = error;
+			else fail(error);
 		});
 		child.on("close", (code) => {
 			if (timer) clearTimeout(timer);
@@ -99,7 +100,9 @@ export function runCliWithStdin(
 			settled = true;
 			const stdout = Buffer.concat(chunks.stdout).toString("utf8");
 			const stderr = Buffer.concat(chunks.stderr).toString("utf8");
-			if (code === 0) resolve({ stdout, stderr });
+			if (code === 0 && stdinError) {
+				reject(Object.assign(new Error("stdin write incomplete: child closed the input pipe", { cause: stdinError }), { stdout, stderr, code: stdinError.code }));
+			} else if (code === 0) resolve({ stdout, stderr });
 			else reject(Object.assign(new Error(stderr || `${cli} exited ${code}`), { stdout, stderr, code }));
 		});
 		child.stdin.write(stdin);
