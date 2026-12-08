@@ -158,10 +158,11 @@ for (const code of [0, 7]) {
 test("import does not claim a count after an incomplete stdin write", async () => {
   const dir = mkdtempSync(join(tmpdir(), "instapaper-incomplete-"));
   const binary = join(dir, "instapaper-cli");
-  writeFileSync(binary, `#!${process.execPath}\nprocess.stdin.destroy(); process.stdout.write("done"); setTimeout(() => process.exit(0), 30);\n`, { mode: 0o755 });
+  writeFileSync(binary, `#!${process.execPath}\nprocess.stdin.destroy(); process.stdout.write("done"); process.stderr.write("progress detail"); setTimeout(() => process.exit(0), 30);\n`, { mode: 0o755 });
   const cli = new CLIRunner("synthetic", "synthetic", binary);
   const result = await handleImport({ urls: ["https://example.com/" + "x".repeat(4 * 1024 * 1024)] }, cli);
   assert.equal(result.success, false);
-  assert.match(String(result.error), /stdin write incomplete/);
+  assert.match(String(result.error), /^stdin write incomplete/);
+  assert.match(String(result.error), /progress detail/);
   assert.equal(result.count, undefined);
 });
