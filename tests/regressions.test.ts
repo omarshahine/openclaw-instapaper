@@ -17,8 +17,7 @@ test("import rejects invalid records before starting the child", async () => {
     const cli = { runWithStdin: async () => { called = true; return { success: true }; } } as unknown as CLIRunner;
     assert.equal((await handleImport({ urls: [url] }, cli)).success, false, JSON.stringify(url));
     assert.equal(called, false);
-    // The portable schema pattern may accept a final newline; the handler must reject it.
-    if (!url.endsWith("\n") && !url.endsWith("\r")) assert.equal(Value.Check(importSchema, { urls: [url] }), false);
+    assert.equal(Value.Check(importSchema, { urls: [url] }), false, JSON.stringify(url));
   }
   assert.equal(Value.Check(importSchema, { urls: [] }), false);
   const cli = { runWithStdin: async () => { throw new Error("must not run"); } } as unknown as CLIRunner;
