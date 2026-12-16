@@ -101,7 +101,9 @@ export class CLIRunner {
       }
       return {
         success: false,
-        error: error.stderr || error.message || "Unknown error",
+        error: error.code === "EPIPE"
+          ? [error.message || "stdin write incomplete", error.stderr].filter(Boolean).join("\n")
+          : error.stderr || error.message || "Unknown error",
         stdout: error.stdout,
         stderr: error.stderr,
         exitCode: typeof error.code === "number" ? error.code : undefined,
