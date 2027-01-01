@@ -55,7 +55,7 @@
     "@sinclair/typebox": "^0.34.49"
   },
   "peerDependencies": {
-    "openclaw": ">=2026.6.5"
+    "openclaw": ">=2026.12.23"
   },
   "peerDependenciesMeta": {
     "openclaw": {
@@ -63,13 +63,13 @@
     }
   },
   "devDependencies": {
-    "@openclaw/plugin-inspector": "0.5.0",
-    "@types/node": "^26.4.0",
+    "@openclaw/plugin-inspector": "0.5.3",
+    "@types/node": "^26.6.12",
     "esbuild": "0.28.2",
-    "openclaw": ">=2026.6.5",
+    "openclaw": ">=2026.12.23",
     "tsup": "^9.0.0",
-    "tsx": "4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "4.23.16",
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "plugin:check": "plugin-inspector inspect --no-openclaw",
